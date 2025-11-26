@@ -1,0 +1,25 @@
+{
+  "name": "pg-gamificacao-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "debezium",
+    "database.password": "debezium",
+    "database.dbname": "gamificacao",
+
+    "topic.prefix": "server1",
+    "slot.name": "dbz_slot_gamificacao",
+
+    "plugin.name": "pgoutput",
+
+    "publication.name": "dbz_publication",
+    "publication.autocreate.mode": "disabled",
+
+    "table.include.list": "public.entregas_de_trabalhos,public.frequencia",
+
+    "tombstones.on.delete": "false"
+  }
+}

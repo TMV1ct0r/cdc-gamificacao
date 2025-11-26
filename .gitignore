@@ -1,0 +1,73 @@
+########################################
+# PYTHON
+########################################
+
+# Byte-compiled / cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+*.env
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+
+########################################
+# DOCKER
+########################################
+
+# Docker volumes (Postgres data, Kafka logs)
+pgdata/
+data/
+logs/
+*.log
+
+# Any bind-mounted directories you may create
+mnt/
+tmp/
+
+
+########################################
+# EDITOR / IDE
+########################################
+
+# VS Code settings
+.vscode/
+.history/
+
+# JetBrains IDEs (caso use Rider/PyCharm)
+.idea/
+*.iml
+
+
+########################################
+# OPERATING SYSTEM
+########################################
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+
+########################################
+# MISC
+########################################
+
+# Temporary files
+*.tmp
+*.temp
+
+# Environment files
+.env.local
