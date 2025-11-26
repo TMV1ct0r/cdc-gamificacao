@@ -19,78 +19,54 @@ def debezium_date_to_iso(days_since_epoch: int) -> str:
     except Exception:
         return str(days_since_epoch)
 
-def normalize_after_before(obj):
+def normalize_row(d):
+    if not isinstance(d, dict):
+        return d
+    return {k: (debezium_date_to_iso(v) if k.lower() in {"data", "data_entrega"} and isinstance(v, int) else v)
+            for k, v in d.items()}
 
-    if not isinstance(obj, dict):
-        return obj
-    out = {}
-    for k, v in obj.items():
-        if k.lower() in {"data", "data_entrega"} and isinstance(v, int):
-            out[k] = debezium_date_to_iso(v)
-        else:
-            out[k] = v
-    return out
-
-def print_event(record):
-
-    payload = record.get("payload") or {}
+def print_event(value: dict):
+    payload = value.get("payload") or {}
     op = payload.get("op")
     src = payload.get("source") or {}
-    table = f"{src.get('schema')}.{src.get('table')}" if src else "desconhecida"
+    table = f"{src.get('schema')}.{src.get('table')}" if src else "?"
+    before = normalize_row(payload.get("before"))
+    after  = normalize_row(payload.get("after"))
 
-    before = normalize_after_before(payload.get("before"))
-    after  = normalize_after_before(payload.get("after"))
-
-    print("=" * 88)
-    print(f"Tópico: {table} | op={op} | ts={payload.get('ts_ms')}")
+    print("=" * 80)
+    print(f"Tópico: {table} | op={op}")
     if op == "c":
-        print("• INSERT (create)")
-        print("  after:", json.dumps(after, ensure_ascii=False, indent=2))
+        print("INSERT:", json.dumps(after, indent=2, ensure_ascii=False))
     elif op == "u":
-        print("• UPDATE")
-        print("  before:", json.dumps(before, ensure_ascii=False, indent=2))
-        print("  after :", json.dumps(after,  ensure_ascii=False, indent=2))
+        print("UPDATE from:", json.dumps(before, indent=2, ensure_ascii=False))
+        print("         to:", json.dumps(after, indent=2, ensure_ascii=False))
     elif op == "d":
-        print("• DELETE")
-        print("  before:", json.dumps(before, ensure_ascii=False, indent=2))
+        print("DELETE:", json.dumps(before, indent=2, ensure_ascii=False))
     elif op == "r":
-        print("• READ (snapshot inicial)")
-        print("  after:", json.dumps(after, ensure_ascii=False, indent=2))
-    else:
-        print("• Evento não reconhecido, payload bruto:")
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        print("SNAPSHOT:", json.dumps(after, indent=2, ensure_ascii=False))
 
 def main():
     consumer = KafkaConsumer(
         *TOPICS,
         bootstrap_servers=[BOOTSTRAP],
         group_id=GROUP_ID,
-        auto_offset_reset="earliest",
-        enable_auto_commit=True,   
+        auto_offset_reset="latest",
+        enable_auto_commit=True,
         value_deserializer=lambda v: json.loads(v.decode("utf-8")) if v else None,
-        key_deserializer=lambda v: json.loads(v.decode("utf-8")) if v else None,    
-        )
+        key_deserializer=lambda v: json.loads(v.decode("utf-8")) if v else None
+    )
 
-    print(f"Conectado ao Kafka em {BOOTSTRAP}. Assinando tópicos: {', '.join(TOPICS)}")
-    print("Aguardando mensagens... (Ctrl+C para sair)")
+    print("Consumidor iniciado. Aguardando mensagens (Ctrl+C para sair).")
 
     def handle_sigint(sig, frame):
-        print("\nEncerrando consumidor...")
         consumer.close()
         sys.exit(0)
 
     signal.signal(signal.SIGINT, handle_sigint)
 
     for msg in consumer:
-        try:
-            value = msg.value
-            key = msg.key
-            if value is None:
-                print("(Tombstone) key=", key)
-                continue
-            print_event(value)
-        except Exception as e:
-            print("Erro ao processar mensagem:", e, file=sys.stderr)
+        if msg.value:
+            print_event(msg.value)
 
 if __name__ == "__main__":
     main()
